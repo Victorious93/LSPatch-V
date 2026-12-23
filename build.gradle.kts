@@ -164,6 +164,10 @@ fun Project.configureBaseExtension() {
                             "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
                             "-DCMAKE_EXE_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
                             libcxxModulesJson?.let { "-DCMAKE_CXX_STDLIB_MODULES_JSON=$it" },
+                            // None of this code does `import std`. NDK 29 ships no libc++ modules
+                            // file, so the line above finds nothing there; turning the synthesised
+                            // std target off keeps CMake 4.5 from building it from the host's headers.
+                            "-DCMAKE_CXX_MODULE_STD=OFF",
                         ).toTypedArray()
                     )
                 }
