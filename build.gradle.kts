@@ -67,7 +67,9 @@ val coreVerHash by extra(coreCommitHash)
 val androidMinSdkVersion by extra(28)
 val androidTargetSdkVersion by extra(36)
 val androidCompileSdkVersion by extra(37)
-val androidCompileNdkVersion by extra("29.0.13113456")
+// Victorious fork: NDK 30, as Vector uses, because only it ships libc++.modules.json, which CMake 4.5
+// needs for C++23 targets (see CMAKE_CXX_STDLIB_MODULES_JSON below).
+val androidCompileNdkVersion by extra("30.0.16248370")
 val androidBuildToolsVersion by extra("37.0.0")
 val androidSourceCompatibility by extra(JavaVersion.VERSION_21)
 val androidTargetCompatibility by extra(JavaVersion.VERSION_21)
@@ -164,10 +166,6 @@ fun Project.configureBaseExtension() {
                             "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
                             "-DCMAKE_EXE_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
                             libcxxModulesJson?.let { "-DCMAKE_CXX_STDLIB_MODULES_JSON=$it" },
-                            // None of this code does `import std`. NDK 29 ships no libc++ modules
-                            // file, so the line above finds nothing there; turning the synthesised
-                            // std target off keeps CMake 4.5 from building it from the host's headers.
-                            "-DCMAKE_CXX_MODULE_STD=OFF",
                         ).toTypedArray()
                     )
                 }
