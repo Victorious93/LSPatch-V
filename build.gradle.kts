@@ -67,7 +67,9 @@ val coreVerHash by extra(coreCommitHash)
 val androidMinSdkVersion by extra(28)
 val androidTargetSdkVersion by extra(36)
 val androidCompileSdkVersion by extra(37)
-val androidCompileNdkVersion by extra("29.0.13113456")
+// Victorious fork: NDK 30, as Vector uses, because only it ships libc++.modules.json, which CMake 4.5
+// needs for C++23 targets (see CMAKE_CXX_STDLIB_MODULES_JSON below).
+val androidCompileNdkVersion by extra("30.0.16248370")
 val androidBuildToolsVersion by extra("37.0.0")
 val androidSourceCompatibility by extra(JavaVersion.VERSION_21)
 val androidTargetCompatibility by extra(JavaVersion.VERSION_21)
@@ -146,11 +148,25 @@ fun Project.configureBaseExtension() {
                     )
                     cppFlags("-std=c++23", *flags)
                     cFlags("-std=c18", *flags)
+                    // CMake 4.5 turns `import std` on for C++23 targets, but its probe resolves the
+                    // std module to the host's libstdc++ and cross-compiles it for Android, which the
+                    // NDK sysroot cannot satisfy. Point the synthesised std target at the NDK's own
+                    // libc++ module, as Vector's build does; older CMake ignores the variable.
+                    val sdkDir = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
+                    val libcxxModulesJson = sdkDir
+                        ?.let { File("$it/ndk/$androidCompileNdkVersion/toolchains/llvm/prebuilt") }
+                        ?.listFiles()
+                        ?.firstOrNull(File::isDirectory)
+                        ?.resolve("lib/x86_64-unknown-linux-gnu/libc++.modules.json")
+                        ?.takeIf(File::isFile)
                     arguments(
-                        "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
-                        // 16 KB page alignment for Android 15+ compatibility.
-                        "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
-                        "-DCMAKE_EXE_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
+                        *listOfNotNull(
+                            "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+                            // 16 KB page alignment for Android 15+ compatibility.
+                            "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
+                            "-DCMAKE_EXE_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
+                            libcxxModulesJson?.let { "-DCMAKE_CXX_STDLIB_MODULES_JSON=$it" },
+                        ).toTypedArray()
                     )
                 }
             }
