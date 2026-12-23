@@ -320,7 +320,8 @@ class UpdateViewModel : ViewModel() {
     }
 
     companion object {
-        const val OWNER_REPO = "JingMatrix/LSPatch"
+        // Victorious fork: updates come from LSPatch-V, never an upstream build signed with another key.
+        const val OWNER_REPO = "Victorious93/LSPatch-V"
         const val REPO_URL = "https://github.com/$OWNER_REPO"
         // The list endpoint, newest first, both channels -- so the history switcher and the
         // prerelease-on-demand open can see canaries, which /releases/latest deliberately hides.

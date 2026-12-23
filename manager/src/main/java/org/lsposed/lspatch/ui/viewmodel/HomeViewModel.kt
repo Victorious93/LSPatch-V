@@ -132,7 +132,8 @@ class HomeViewModel : ViewModel() {
     }.getOrNull()
 
     companion object {
-        const val OWNER_REPO = "JingMatrix/LSPatch"
+        // Victorious fork: updates come from LSPatch-V, never an upstream build signed with another key.
+        const val OWNER_REPO = "Victorious93/LSPatch-V"
         const val REPO_URL = "https://github.com/$OWNER_REPO"
         private const val REPO_API = "https://api.github.com/repos/$OWNER_REPO"
         private const val RELEASES_API = "https://api.github.com/repos/$OWNER_REPO/releases/latest"
