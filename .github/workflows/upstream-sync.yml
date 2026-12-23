@@ -1,0 +1,114 @@
+name: Upstream sync
+
+# Victorious fork: once a day, check UPSTREAM's latest stable release. If this fork's master does not
+# contain it yet, merge it into the `upstream-sync` branch, open (or refresh) a pull request, and
+# start the build on that branch. On a merge conflict, open an issue instead so nothing drifts quietly.
+# Publishing stays gated by PUBLISH_RELEASES in the build workflow, so this never releases anything.
+
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: JingMatrix/LSPatch
+  BUILD_WORKFLOW: main.yml
+  BRANCH: upstream-sync
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Find upstream's latest release
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh api "repos/${UPSTREAM}/releases/latest" --jq .tag_name)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          git fetch --no-tags "https://github.com/${UPSTREAM}.git" "refs/tags/${tag}:refs/upstream/${tag}"
+          if git merge-base --is-ancestor "refs/upstream/${tag}" origin/master; then
+            echo "Already contains ${UPSTREAM} ${tag}."
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Merge it into the sync branch
+        if: steps.latest.outputs.needed == 'true'
+        id: merge
+        env:
+          TAG: ${{ steps.latest.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH" origin/master
+          if git merge --no-ff --no-edit -m "Merge ${UPSTREAM} ${TAG}" "refs/upstream/${TAG}"; then
+            echo "conflict=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff --name-only --diff-filter=U > conflicts.txt
+            git merge --abort
+            echo "conflict=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Push and open the pull request
+        if: steps.latest.outputs.needed == 'true' && steps.merge.outputs.conflict == 'false'
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.latest.outputs.tag }}
+        run: |
+          set -euo pipefail
+          # The default token cannot push changes to .github/workflows. If upstream touched them,
+          # say so in an issue rather than failing silently.
+          if ! git push --force origin "$BRANCH"; then
+            echo "push_failed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          body=$(printf 'Merges %s release **%s** into this fork.\n\nOpened by the daily upstream sync. Fork changes (release gate, notes) are kept. Merge once the build passes.\n' "$UPSTREAM" "$TAG")
+          existing=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --title "Sync with ${UPSTREAM} ${TAG}" --body "$body"
+          else
+            gh pr create --base master --head "$BRANCH" --title "Sync with ${UPSTREAM} ${TAG}" --body "$body"
+          fi
+          # A pull request opened with the default token does not start other workflows, so start
+          # the build on the branch directly; its result shows on the pull request.
+          gh workflow run "$BUILD_WORKFLOW" --ref "$BRANCH"
+
+      - name: Open an issue when the sync needs a hand
+        if: >-
+          steps.latest.outputs.needed == 'true' &&
+          (steps.merge.outputs.conflict == 'true' || steps.pr.outputs.push_failed == 'true')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.latest.outputs.tag }}
+        run: |
+          set -euo pipefail
+          title="Upstream sync needs a hand: ${UPSTREAM} ${TAG}"
+          if [ -n "$(gh issue list --state open --search "in:title \"${title}\"" --json number --jq '.[0].number // empty')" ]; then
+            exit 0
+          fi
+          if [ -f conflicts.txt ]; then
+            reason=$(printf 'The merge conflicts in:\n\n```\n%s\n```' "$(cat conflicts.txt)")
+          else
+            reason="Upstream changed files under .github/workflows, which the default token cannot push."
+          fi
+          gh issue create --title "$title" --body "$(printf '%s\n\nMerge %s %s by hand, keeping the PUBLISH_RELEASES gate.\n' "$reason" "$UPSTREAM" "$TAG")"
