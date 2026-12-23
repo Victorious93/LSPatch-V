@@ -202,7 +202,7 @@ fun UpdateScreen(navigator: Navigator, prerelease: Boolean = false) {
                     selected
                         ?.notes
                         ?.takeIf { it.isNotBlank() }
-                        ?.let { releaseMarkdownToHtml(it, "https://github.com/JingMatrix/LSPatch") }
+                        ?.let { releaseMarkdownToHtml(it, "https://github.com/Victorious93/LSPatch-V") }
                 }
             when {
                 // The selected build's notes, whichever build that is.
