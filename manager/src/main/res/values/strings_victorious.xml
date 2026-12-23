@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Victorious fork: strings for LSPatch-V's own features. -->
+<resources>
+    <string name="victorious_repatch_channel">Re-patch after updates</string>
+    <string name="victorious_repatch_title">%1$s lost its patch</string>
+    <string name="victorious_repatch_text">It was updated without LSPatch-V. Tap to patch it again with the same settings and modules.</string>
+    <string name="victorious_repatch_text_missing">It was updated without LSPatch-V. Tap to patch it again. These modules are not installed, so they will be left out: %1$s</string>
+</resources>

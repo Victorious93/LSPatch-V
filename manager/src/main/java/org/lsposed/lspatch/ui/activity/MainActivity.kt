@@ -26,6 +26,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +64,7 @@ import org.lsposed.lspatch.ui.page.UpdateScreen
 import org.lsposed.lspatch.ui.theme.LSPTheme
 import org.lsposed.lspatch.ui.util.LocalSnackbarHost
 import org.lsposed.lspatch.util.ShizukuApi
+import org.lsposed.lspatch.victorious.AutoRepatch
 import org.matrix.vector.ui.LocalDialogLocalizer
 import org.matrix.vector.ui.SharedSnackbarHost
 import org.matrix.vector.ui.locale.LocalizedContent
@@ -76,6 +78,11 @@ import org.matrix.vector.ui.navigation.rememberNavigator
 
 class MainActivity : ComponentActivity() {
 
+    companion object {
+        /** Victorious fork: the patch request token a re-patch notification asked to open. */
+        internal val pendingRepatch = mutableStateOf<String?>(null)
+    }
+
     // Shizuku can be started, granted or revoked while the manager sits in the background, and only
     // the first of those calls back. Re-reading on every return is what keeps the badge, the grant
     // card and every "needs Shizuku" hint describing the device rather than a memory of it.
@@ -84,8 +91,17 @@ class MainActivity : ComponentActivity() {
         ShizukuApi.refresh()
     }
 
+    // Victorious fork: a re-patch offered by AutoRepatch's notification, opened once the shell is up.
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        intent.getStringExtra(AutoRepatch.EXTRA_REQUEST_TOKEN)?.let { pendingRepatch.value = it }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) {
+            intent?.getStringExtra(AutoRepatch.EXTRA_REQUEST_TOKEN)?.let { pendingRepatch.value = it }
+        }
         // Someone opened the manager, so the work the app defers until it has a reason can run.
         lspApp.startBackgroundWork()
         enableEdgeToEdge()
@@ -95,6 +111,13 @@ class MainActivity : ComponentActivity() {
             // back stack held there would be thrown away, or duplicated, by a change that has
             // nothing to do with where the reader is standing.
             val navigator = rememberNavigator(LSPNavPanelStore, TOP_LEVEL_DESTINATIONS)
+            val repatchToken by pendingRepatch
+            LaunchedEffect(repatchToken) {
+                repatchToken?.let {
+                    pendingRepatch.value = null
+                    navigator.go(NewPatch(token = it))
+                }
+            }
             val themeMode by LSPSettings.themeMode.collectAsState()
             val dynamicColor by LSPSettings.dynamicColor.collectAsState()
             val seed by LSPSettings.seedColor.collectAsState()

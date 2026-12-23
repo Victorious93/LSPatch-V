@@ -8,6 +8,7 @@ import android.util.Log
 import kotlinx.coroutines.launch
 import org.lsposed.lspatch.lspApp
 import org.lsposed.lspatch.util.LSPPackageManager
+import org.lsposed.lspatch.victorious.AutoRepatch
 
 class AppBroadcastReceiver : BroadcastReceiver() {
 
@@ -48,6 +49,8 @@ class AppBroadcastReceiver : BroadcastReceiver() {
                 ) {
                     ManagerRemoteServices.pushToCompanionsAsync(listOf(changed))
                 }
+                // Victorious fork: offer to patch again an app that came back unpatched after an update.
+                AutoRepatch.onPackageEvent(context, changed, intent.action == Intent.ACTION_PACKAGE_REMOVED)
             }
         }
     }
