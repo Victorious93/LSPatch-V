@@ -66,7 +66,7 @@ class RepoRepository private constructor(context: Context) : StoreDataSource {
             _isRefreshing.value = true
             withContext(Dispatchers.IO) {
                 loadInstalled()
-                val fetched = LIST_MIRRORS.firstNotNullOfOrNull { fetchCatalog(it) }
+                val fetched = LIST_MIRRORS.firstNotNullOfOrNull { fetchCatalog(it) }?.let(::withVictorious)
                 when {
                     fetched != null -> _catalog.value = fetched
                     // Nothing on the network: `loaded` still flips so the screen can say the
@@ -112,6 +112,19 @@ class RepoRepository private constructor(context: Context) : StoreDataSource {
             Log.w(TAG, "store: $url unavailable", e)
             null
         }
+    }
+
+    /**
+     * Victorious fork: adds the Victorious feed's modules under names the public catalogue does not
+     * use, so the feed can never shadow or replace a public module. A missing or empty feed changes
+     * nothing.
+     */
+    private fun withVictorious(base: StoreCatalog): StoreCatalog {
+        val extra = fetchCatalog(VICTORIOUS_FEED) ?: return base
+        val known = base.modules.mapTo(HashSet()) { it.name }
+        val added = extra.modules.filter { it.name !in known }
+        Log.i(TAG, "store: ${added.size} of ${extra.modules.size} Victorious feed modules added")
+        return if (added.isEmpty()) base else base.copy(modules = base.modules + added)
     }
 
     private fun fetchDetails(baseUrl: String, packageName: String): OnlineModule? {
@@ -190,6 +203,10 @@ class RepoRepository private constructor(context: Context) : StoreDataSource {
     companion object {
         private const val TAG = "RepoRepository"
         private const val USER_AGENT = "LSPatch-Manager"
+
+        /** Victorious fork: the Victorious module feed, shared with Vector-V's Store. */
+        private const val VICTORIOUS_FEED =
+            "https://raw.githubusercontent.com/Victorious93/Vector-V/master/victorious/feed/"
 
         /** The only host serving the full list. */
         private val LIST_MIRRORS = listOf("https://backup.modules.lsposed.org/")
