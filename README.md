@@ -1,3 +1,8 @@
+> [!NOTE]
+> **LSPatch-V** is the Victorious Framework's fork of [JingMatrix/LSPatch](https://github.com/JingMatrix/LSPatch),
+> used by VictorLaunch. All credit goes to JingMatrix and the original LSPatch and LSPosed developers.
+> Licensed GPL-3.0, like upstream. Builds from this fork are not official LSPatch releases.
+
 <div align="center">
 
 # LSPatch

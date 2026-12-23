@@ -1,5 +1,9 @@
 name: Android CI
 
+# Victorious fork: the three publish steps below run only when the repository variable
+# PUBLISH_RELEASES is 'true'. It is unset on purpose, so pushes and tags build artifacts but put
+# nothing on the public Releases page until the owner turns publishing on.
+
 on:
   push:
     branches: [ master ]
@@ -107,7 +111,7 @@ jobs:
     # release is named by its tag, the notes come from CHANGELOG.md in the repo (overwritten per
     # release), and both the release and debug outputs are attached. Bump verName before tagging.
     - name: Publish release
-      if: ${{ success() && github.ref_type == 'tag' && startsWith(github.ref_name, 'v') }}
+      if: ${{ success() && vars.PUBLISH_RELEASES == 'true' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v') }}
       env:
         GH_TOKEN: ${{ github.token }}
         TAG: ${{ github.ref_name }}
@@ -139,7 +143,7 @@ jobs:
     # here — the job-level `if` skips their master build outright.
     - name: Publish canary prerelease
       if: >-
-        success() &&
+        success() && vars.PUBLISH_RELEASES == 'true' &&
         (github.event_name == 'workflow_dispatch' ||
          (github.event_name == 'push' && github.ref == 'refs/heads/master'))
       env:
@@ -187,7 +191,7 @@ jobs:
     # date, which reruns and reverts can disorder.
     - name: Keep only the five most recent canaries
       if: >-
-        success() &&
+        success() && vars.PUBLISH_RELEASES == 'true' &&
         (github.event_name == 'workflow_dispatch' ||
          (github.event_name == 'push' && github.ref == 'refs/heads/master'))
       env:
