@@ -3,6 +3,8 @@
 > used by VictorLaunch. All credit goes to JingMatrix and the original LSPatch and LSPosed developers.
 > Licensed GPL-3.0, like upstream. Builds from this fork are not official LSPatch releases.
 
+[Victorious integration roadmap](ROADMAP.md)
+
 <div align="center">
 
 # LSPatch
