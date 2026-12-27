@@ -1,4 +1,4 @@
-#LSPatch-V
+# AGENTS.md — LSPatch-V
 
 One living guide for every coding agent (Codex, ChatGPT, Claude, Cursor, Grok Bot and others) working in this repo.
 It is the only agent-collaboration file in this repo. Read it before starting, and update it when you finish:
